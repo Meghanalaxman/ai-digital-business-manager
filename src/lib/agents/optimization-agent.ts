@@ -58,6 +58,21 @@ Never invent metrics that don't exist in the input. Respect spend guardrails (an
         published: content.filter((c) => c.publishStatus === "published").length,
         pendingApproval: content.filter((c) => c.approvalStatus === "pending_approval").length,
       },
+      requiredOutputShape: {
+        recommendations: [
+          {
+            category: "creative | caption | audience | budget | schedule | funnel",
+            priority: "high | medium | low",
+            title: "string",
+            diagnosis: "string",
+            recommendedAction: "string",
+            expectedImpact: "string",
+            requiresApproval: true,
+            autoExecutable: false,
+            actionPayload: {},
+          },
+        ],
+      },
     }),
     fallback: () => {
       const recs: OptDraft[] = [];

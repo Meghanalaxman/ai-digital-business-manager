@@ -35,6 +35,23 @@ export async function runStrategyAgent(params: {
         painPoints: research.painPoints,
         opportunities: research.opportunities,
       },
+      requiredOutputShape: {
+        positioning: "string",
+        messagingPillars: [{ pillar: "string", angle: "string", proofPoint: "string" }],
+        funnelPlan: {
+          awareness: "string",
+          consideration: "string",
+          conversion: "string",
+          amazonConversionNote: "string",
+        },
+        weeklyCalendarTheme: "string",
+        kpiTargets: {
+          units30d: product.targetUnits30d,
+          dailyPaceTarget: dailyPace,
+          targetCtrPct: 1.8,
+          maxCpcInr: 10,
+        },
+      },
     }),
     fallback: () => ({
       positioning: `Position "${product.title}" by ${product.author} as the practical, zero-fluff India-first & global-ready field manual for turning AI skills into a structured service agency—at a fraction of cohort course costs.`,
@@ -74,6 +91,27 @@ export async function runStrategyAgent(params: {
 
   const id = newId("strat");
   const now = new Date().toISOString();
+  const positioning =
+    typeof result.data?.positioning === "string" && result.data.positioning
+      ? result.data.positioning
+      : `Position "${product.title}" by ${product.author} as the practical 32-chapter AI automation agency handbook.`;
+  const weeklyTheme =
+    typeof result.data?.weeklyCalendarTheme === "string" && result.data.weeklyCalendarTheme
+      ? result.data.weeklyCalendarTheme
+      : "From AI Tinkerer to Agency Owner: 7-Day Launch Sprint";
+  const pillars = Array.isArray(result.data?.messagingPillars) ? result.data.messagingPillars : [];
+  const funnelPlan = result.data?.funnelPlan ?? {
+    awareness: "Instagram carousels & Reels",
+    consideration: "Tutorial & project breakdowns",
+    conversion: product.salesUrl,
+    amazonConversionNote: "Track clicks and import Amazon KDP CSVs.",
+  };
+  const kpiTargets = result.data?.kpiTargets ?? {
+    units30d: product.targetUnits30d,
+    dailyPaceTarget: dailyPace,
+    targetCtrPct: 1.8,
+    maxCpcInr: 10,
+  };
 
   await (await getDb()).execute(
     `INSERT INTO marketing_strategies
@@ -83,11 +121,11 @@ export async function runStrategyAgent(params: {
       id,
       product.id,
       runId,
-      result.data.positioning,
-      JSON.stringify(result.data.messagingPillars ?? []),
-      JSON.stringify(result.data.funnelPlan ?? {}),
-      result.data.weeklyCalendarTheme,
-      JSON.stringify(result.data.kpiTargets ?? { units30d: product.targetUnits30d, dailyPaceTarget: dailyPace, targetCtrPct: 1.8, maxCpcInr: 10 }),
+      positioning,
+      JSON.stringify(pillars),
+      JSON.stringify(funnelPlan),
+      weeklyTheme,
+      JSON.stringify(kpiTargets),
       now,
     ]
   );
@@ -96,7 +134,7 @@ export async function runStrategyAgent(params: {
     productId: product.id,
     agentName: "StrategyAgent",
     level: "success",
-    message: `Created marketing strategy "${result.data.weeklyCalendarTheme}" targeting ${product.targetUnits30d} units in 30 days (${dailyPace}/day pace).`,
+    message: `Created marketing strategy "${weeklyTheme}" targeting ${product.targetUnits30d} units in 30 days (${dailyPace}/day pace).`,
     details: { strategyId: id },
   });
 
@@ -104,11 +142,11 @@ export async function runStrategyAgent(params: {
     id,
     productId: product.id,
     runId,
-    positioning: result.data.positioning,
-    messagingPillars: result.data.messagingPillars ?? [],
-    funnelPlan: result.data.funnelPlan,
-    weeklyCalendarTheme: result.data.weeklyCalendarTheme,
-    kpiTargets: result.data.kpiTargets,
+    positioning,
+    messagingPillars: pillars,
+    funnelPlan,
+    weeklyCalendarTheme: weeklyTheme,
+    kpiTargets,
     createdAt: now,
   };
 }

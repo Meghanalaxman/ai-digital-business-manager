@@ -34,6 +34,18 @@ function normalizeSqlitePath(rawUrl: string | undefined): string {
   return path.isAbsolute(rawUrl) ? rawUrl : path.resolve(process.cwd(), rawUrl);
 }
 
+function sanitizeSqliteParams(
+  params: unknown[]
+): (string | number | null | Uint8Array)[] {
+  return params.map((p) => {
+    if (p === undefined || p === null) return null;
+    if (typeof p === "string" || typeof p === "number") return p;
+    if (typeof p === "boolean") return p ? 1 : 0;
+    if (p instanceof Uint8Array) return p;
+    return JSON.stringify(p);
+  });
+}
+
 class SqliteClient implements DbClient {
   readonly dialect: DbDialect = "sqlite";
   private db: DatabaseSync;
@@ -55,19 +67,19 @@ class SqliteClient implements DbClient {
 
   async query<T = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T[]> {
     const stmt = this.db.prepare(sql);
-    const rows = stmt.all(...(params as (string | number | null | Uint8Array)[])) as Record<string, unknown>[];
+    const rows = stmt.all(...sanitizeSqliteParams(params)) as Record<string, unknown>[];
     return rows.map((r) => ({ ...r }) as T);
   }
 
   async get<T = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T | null> {
     const stmt = this.db.prepare(sql);
-    const row = stmt.get(...(params as (string | number | null | Uint8Array)[])) as Record<string, unknown> | undefined;
+    const row = stmt.get(...sanitizeSqliteParams(params)) as Record<string, unknown> | undefined;
     return row ? ({ ...row } as T) : null;
   }
 
   async execute(sql: string, params: unknown[] = []): Promise<{ changes: number }> {
     const stmt = this.db.prepare(sql);
-    const info = stmt.run(...(params as (string | number | null | Uint8Array)[])) as { changes: number | bigint };
+    const info = stmt.run(...sanitizeSqliteParams(params)) as { changes: number | bigint };
     return { changes: Number(info.changes ?? 0) };
   }
 
