@@ -1,0 +1,11 @@
+node_modules/
+.next/
+.env
+.env.local
+data/
+storage/
+*.db
+*.db-journal
+coverage/
+tsconfig.tsbuildinfo
+next-env.d.ts

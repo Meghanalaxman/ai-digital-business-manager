@@ -1,0 +1,20 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/tick?job=publish",
+      "schedule": "*/15 * * * *"
+    },
+    {
+      "path": "/api/cron/tick?job=sync_insights",
+      "schedule": "0 */4 * * *"
+    },
+    {
+      "path": "/api/cron/tick?job=daily_workflow",
+      "schedule": "0 8 * * *"
+    },
+    {
+      "path": "/api/cron/tick?job=weekly_report",
+      "schedule": "0 9 * * 1"
+    }
+  ]
+}
