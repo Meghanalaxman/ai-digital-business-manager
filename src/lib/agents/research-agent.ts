@@ -162,7 +162,7 @@ Never invent fake sales statistics or fake testimonials. Return valid JSON only.
         {
           archetype: "High-ticket ₹25,000+ AI Agency Cohorts",
           positioning: "Promise mentorship + templates at steep upfront prices with heavy webinar funnels.",
-          gapOpportunity: `${product.title} at ₹${product.priceAmount || 299} on Amazon Kindle offers a low-friction, zero-fluff roadmap readers can finish in a weekend.`,
+          gapOpportunity: `${product.title} (${product.priceCurrency} ${product.priceAmount} on Kindle) delivers 32 chapters, 19 tool tutorials, 10 client projects, and 105 prompts at a fraction of cohort pricing.`,
         },
         {
           archetype: "US-centric YouTube AI Gurus",

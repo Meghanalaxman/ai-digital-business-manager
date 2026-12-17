@@ -111,7 +111,10 @@ export async function PATCH(req: NextRequest) {
     await ensureSeeded();
     const body = (await req.json()) as {
       productId: string;
+      title?: string;
+      subtitle?: string;
       priceAmount?: number;
+      priceCurrency?: string;
       targetUnits30d?: number;
       brandVoice?: string;
       bookKnowledge?: Record<string, unknown>;
@@ -124,10 +127,13 @@ export async function PATCH(req: NextRequest) {
     const now = new Date().toISOString();
     await db.execute(
       `UPDATE products
-       SET price_amount = ?, target_units_30d = ?, brand_voice = ?, book_knowledge_json = ?, updated_at = ?
+       SET title = ?, subtitle = ?, price_amount = ?, price_currency = ?, target_units_30d = ?, brand_voice = ?, book_knowledge_json = ?, updated_at = ?
        WHERE id = ?`,
       [
+        body.title ?? existing.title,
+        body.subtitle ?? existing.subtitle,
         body.priceAmount ?? existing.priceAmount,
+        body.priceCurrency ?? existing.priceCurrency,
         body.targetUnits30d ?? existing.targetUnits30d,
         body.brandVoice ?? existing.brandVoice,
         JSON.stringify(body.bookKnowledge ?? existing.bookKnowledge),

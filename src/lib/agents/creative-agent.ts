@@ -150,8 +150,8 @@ export async function runCreativeAndVideoAgent(params: {
       width: 1080,
       height: 1920,
       variantLabel: "C",
-      headline: "3 Myths Stopping You From Starting an AI Agency",
-      subline: "Read the 6-chapter blueprint for solo builders & marketers.",
+      headline: "Read the 32-Chapter, 19-Tutorial Handbook for Solo Builders.",
+      subline: "Learn n8n, Make, Zapier, WhatsApp bots, INR/USD pricing & 10 real client projects.",
       badge: "Reels / Stories 9:16",
       contentItemId: contentItems.find((c) => c.format === "instagram_reel")?.id ?? null,
     },
@@ -175,7 +175,10 @@ export async function runCreativeAndVideoAgent(params: {
           product,
           headline: spec.headline,
           subline: spec.subline,
-          ctaLabel: `Get on Amazon Kindle (₹${product.priceAmount || 299})`,
+          ctaLabel:
+            product.priceAmount > 0
+              ? `Get on Amazon Kindle (${product.priceCurrency === "USD" ? "$" : product.priceCurrency === "INR" ? "₹" : `${product.priceCurrency} `}${product.priceAmount})`
+              : "Get on Amazon Kindle",
           variantLabel: spec.variantLabel,
           width: spec.width,
           height: spec.height,
@@ -248,8 +251,8 @@ export async function runCreativeAndVideoAgent(params: {
       scene: 2,
       timeRange: "0:03 - 0:12",
       visual: "Animated 4-step pipeline: Niche -> Workflow Offer -> Pricing -> Outreach.",
-      voiceover: `Inside ${product.title}, ${product.author} maps the exact 6-chapter blueprint for solo builders.`,
-      overlayText: "The 6-Chapter AI Agency Blueprint",
+      voiceover: `Inside ${product.title}, ${product.author} covers 32 chapters, 19 tool tutorials, 10 end-to-end projects, and 105 ready-to-use prompts.`,
+      overlayText: "32 Chapters • 19 Tutorials • 10 Projects",
     },
     {
       scene: 3,

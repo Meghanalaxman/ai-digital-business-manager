@@ -88,7 +88,7 @@ NEVER violate Amazon/Meta ad policies (no misleading income guarantees). Return 
         {
           variant: "A",
           headline: `Read "${product.title}" on Kindle`,
-          primaryText: `Want to turn AI skills into a structured service agency? "${product.title}" by ${product.author} lays out a practical 6-chapter blueprint covering niche selection, workflow offers, pricing retainers, and client outreach.`,
+          primaryText: `Go from absolute zero to launching a real AI automation agency. "${product.title}" by ${product.author} packs 32 chapters, 19 hands-on tutorials (n8n, Make, Zapier, WhatsApp API), 10 client projects, and 105 prompts.`,
           description: `Available on Amazon Kindle India — Instant download`,
           ctaType: "LEARN_MORE",
           destinationUrl: product.salesUrl,
