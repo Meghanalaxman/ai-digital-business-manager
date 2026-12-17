@@ -41,35 +41,44 @@ export async function generateStructuredJson<T>(params: {
   const { geminiKey, openaiKey } = await resolveAiKeys();
 
   if (geminiKey) {
-    const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
-    try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: params.systemPrompt }] },
-            contents: [{ role: "user", parts: [{ text: params.userPrompt }] }],
-            generationConfig: {
-              temperature: 0.4,
-              responseMimeType: "application/json",
-            },
-          }),
+    const configured = process.env.GEMINI_MODEL || "gemini-3-flash-preview";
+    const candidates = Array.from(
+      new Set([configured, "gemini-3-flash-preview", "gemini-2.5-flash", "gemini-flash-latest"])
+    );
+    for (const model of candidates) {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 18000);
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: controller.signal,
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: params.systemPrompt }] },
+              contents: [{ role: "user", parts: [{ text: params.userPrompt }] }],
+              generationConfig: {
+                temperature: 0.4,
+                responseMimeType: "application/json",
+              },
+            }),
+          }
+        );
+        clearTimeout(timer);
+        if (res.ok) {
+          const json = (await res.json()) as {
+            candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+          };
+          const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (rawText) {
+            const parsed = JSON.parse(extractJsonBlock(rawText)) as T;
+            return { data: parsed, provider: "google_gemini", model, usedLiveAi: true };
+          }
         }
-      );
-      if (res.ok) {
-        const json = (await res.json()) as {
-          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-        };
-        const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (rawText) {
-          const parsed = JSON.parse(extractJsonBlock(rawText)) as T;
-          return { data: parsed, provider: "google_gemini", model, usedLiveAi: true };
-        }
+      } catch {
+        // Try next Gemini model candidate
       }
-    } catch {
-      // Fall through to secondary provider or deterministic fallback
     }
   }
 
@@ -126,38 +135,70 @@ export async function generateLiveAiImage(params: {
   const { geminiKey, openaiKey } = await resolveAiKeys();
 
   if (geminiKey) {
-    const imageModel = process.env.GEMINI_IMAGE_MODEL || "imagen-3.0-generate-002";
+    const imageModel = process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image";
     const imagenRatio = params.aspectRatio === "4:5" ? "3:4" : params.aspectRatio;
     try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(imageModel)}:predict?key=${encodeURIComponent(geminiKey)}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            instances: [{ prompt: params.prompt }],
-            parameters: {
-              sampleCount: 1,
-              aspectRatio: imagenRatio,
-            },
-          }),
-        }
-      );
-      if (res.ok) {
-        const json = (await res.json()) as {
-          predictions?: Array<{ bytesBase64Encoded?: string; mimeType?: string }>;
-        };
-        const pred = json.predictions?.[0];
-        if (pred?.bytesBase64Encoded) {
-          return {
-            buffer: Buffer.from(pred.bytesBase64Encoded, "base64"),
-            mimeType: pred.mimeType || "image/png",
-            provider: `gemini_${imageModel}`,
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 20000);
+      if (imageModel.startsWith("imagen-")) {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(imageModel)}:predict?key=${encodeURIComponent(geminiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: controller.signal,
+            body: JSON.stringify({
+              instances: [{ prompt: params.prompt }],
+              parameters: { sampleCount: 1, aspectRatio: imagenRatio },
+            }),
+          }
+        );
+        clearTimeout(timer);
+        if (res.ok) {
+          const json = (await res.json()) as {
+            predictions?: Array<{ bytesBase64Encoded?: string; mimeType?: string }>;
           };
+          const pred = json.predictions?.[0];
+          if (pred?.bytesBase64Encoded) {
+            return {
+              buffer: Buffer.from(pred.bytesBase64Encoded, "base64"),
+              mimeType: pred.mimeType || "image/png",
+              provider: `gemini_${imageModel}`,
+            };
+          }
+        }
+      } else {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(imageModel)}:generateContent?key=${encodeURIComponent(geminiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: controller.signal,
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: `${params.prompt} (Aspect ratio ${params.aspectRatio})` }] }],
+              generationConfig: { responseModalities: ["IMAGE"] },
+            }),
+          }
+        );
+        clearTimeout(timer);
+        if (res.ok) {
+          const json = (await res.json()) as {
+            candidates?: Array<{
+              content?: { parts?: Array<{ inlineData?: { data?: string; mimeType?: string } }> };
+            }>;
+          };
+          const inline = json.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData;
+          if (inline?.data) {
+            return {
+              buffer: Buffer.from(inline.data, "base64"),
+              mimeType: inline.mimeType || "image/png",
+              provider: `gemini_${imageModel}`,
+            };
+          }
         }
       }
     } catch {
-      // Fall through
+      // Fall through cleanly to branded SVG creative generator
     }
   }
 

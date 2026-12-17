@@ -28,6 +28,8 @@ beforeEach(async () => {
   await resetDbConnectionForTests();
   resetSeedFlagForTests();
   process.env.DATABASE_URL = ":memory:";
+  delete process.env.GEMINI_API_KEY;
+  delete process.env.OPENAI_API_KEY;
   await ensureSeeded();
 });
 
