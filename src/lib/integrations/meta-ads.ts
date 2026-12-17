@@ -6,13 +6,21 @@ const GRAPH_VERSION = process.env.META_GRAPH_VERSION || "v22.0";
 export async function getMetaAdsCredentials(): Promise<{
   accessToken: string;
   adAccountId: string;
+  pageId: string | null;
+  igUserId: string | null;
 } | null> {
   const conn = await getConnection("meta_ads");
-  const accessToken = conn?.credentials.accessToken || process.env.META_ACCESS_TOKEN;
+  const igConn = await getConnection("meta_instagram");
+  const accessToken =
+    conn?.credentials.accessToken ||
+    igConn?.credentials.accessToken ||
+    process.env.META_ACCESS_TOKEN;
   const rawId = conn?.credentials.adAccountId || conn?.accountId || process.env.META_AD_ACCOUNT_ID;
   if (!accessToken || !rawId) return null;
   const adAccountId = rawId.startsWith("act_") ? rawId : `act_${rawId}`;
-  return { accessToken, adAccountId };
+  const pageId = igConn?.credentials.pageId || process.env.META_PAGE_ID || null;
+  const igUserId = igConn?.credentials.igUserId || igConn?.accountId || process.env.META_IG_USER_ID || null;
+  return { accessToken, adAccountId, pageId, igUserId };
 }
 
 /**
@@ -41,10 +49,16 @@ export function assertWithinBudgetCap(params: {
 }
 
 /**
- * Creates a PAUSED campaign in Meta Marketing API (never ACTIVE automatically).
+ * Creates a PAUSED campaign + Ad Set (+ Ad Creative & Ad when Page ID is connected)
+ * in Meta Marketing API (never ACTIVE automatically).
  */
-export async function createPausedMetaCampaign(campaign: AdCampaign): Promise<{
+export async function createPausedMetaCampaign(
+  campaign: AdCampaign,
+  primaryCreativeUrl?: string | null
+): Promise<{
   metaCampaignId: string;
+  metaAdSetIds: string[];
+  metaAdIds: string[];
 }> {
   const creds = await getMetaAdsCredentials();
   if (!creds) {
@@ -66,7 +80,100 @@ export async function createPausedMetaCampaign(campaign: AdCampaign): Promise<{
   if (!res.ok || !json.id) {
     throw new Error(json.error?.message || "Failed to create Meta campaign.");
   }
-  return { metaCampaignId: json.id };
+
+  const metaCampaignId = json.id;
+  const metaAdSetIds: string[] = [];
+  const metaAdIds: string[] = [];
+
+  // Create Ad Set(s) in PAUSED state
+  const adSetsToCreate =
+    campaign.adSets.length > 0
+      ? campaign.adSets
+      : [
+          {
+            name: `${campaign.name} - AdSet 1`,
+            optimizationGoal: "LINK_CLICKS",
+            billingEvent: "IMPRESSIONS",
+            dailyBudgetInr: campaign.dailyBudgetInr,
+            audienceLabel: "Primary",
+          },
+        ];
+
+  for (const adSet of adSetsToCreate) {
+    const asRes = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${creds.adAccountId}/adsets`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: adSet.name,
+        campaign_id: metaCampaignId,
+        daily_budget: Math.max(100, Math.round(adSet.dailyBudgetInr * 100)), // smallest currency unit (paise)
+        billing_event: adSet.billingEvent || "IMPRESSIONS",
+        optimization_goal: adSet.optimizationGoal || "LINK_CLICKS",
+        bid_strategy: "LOWEST_COST_WITHOUT_CAP",
+        targeting: {
+          geo_locations: { countries: campaign.targeting.countries.length ? campaign.targeting.countries : ["IN"] },
+          age_min: campaign.targeting.ageMin || 21,
+          age_max: campaign.targeting.ageMax || 45,
+          publisher_platforms: ["instagram"],
+          instagram_positions: ["stream", "story", "reels"],
+        },
+        status: "PAUSED",
+        access_token: creds.accessToken,
+      }),
+    });
+    const asJson = (await asRes.json()) as { id?: string };
+    if (asRes.ok && asJson.id) {
+      metaAdSetIds.push(asJson.id);
+    }
+  }
+
+  // Create Ad Creative & Ad if Facebook Page ID and a public creative URL exist
+  if (creds.pageId && metaAdSetIds[0] && campaign.ads[0]) {
+    const adSpec = campaign.ads[0];
+    const creativeRes = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${creds.adAccountId}/adcreatives`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: `${campaign.name} - Creative ${adSpec.variant}`,
+        object_story_spec: {
+          page_id: creds.pageId,
+          ...(creds.igUserId ? { instagram_user_id: creds.igUserId } : {}),
+          link_data: {
+            link: adSpec.destinationUrl,
+            message: adSpec.primaryText,
+            name: adSpec.headline,
+            description: adSpec.description,
+            ...(primaryCreativeUrl && primaryCreativeUrl.startsWith("http")
+              ? { picture: primaryCreativeUrl }
+              : {}),
+            call_to_action: { type: adSpec.ctaType || "LEARN_MORE" },
+          },
+        },
+        access_token: creds.accessToken,
+      }),
+    });
+    const creativeJson = (await creativeRes.json()) as { id?: string };
+
+    if (creativeRes.ok && creativeJson.id) {
+      const adRes = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${creds.adAccountId}/ads`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: `${campaign.name} - Ad ${adSpec.variant}`,
+          adset_id: metaAdSetIds[0],
+          creative: { creative_id: creativeJson.id },
+          status: "PAUSED",
+          access_token: creds.accessToken,
+        }),
+      });
+      const adJson = (await adRes.json()) as { id?: string };
+      if (adRes.ok && adJson.id) {
+        metaAdIds.push(adJson.id);
+      }
+    }
+  }
+
+  return { metaCampaignId, metaAdSetIds, metaAdIds };
 }
 
 /**

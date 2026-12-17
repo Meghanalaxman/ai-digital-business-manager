@@ -255,16 +255,48 @@ export async function launchApprovedCampaign(params: {
   let note = "";
 
   if (creds) {
+    let createdAdSetIds: string[] = [];
+    let createdAdIds: string[] = [];
     if (!metaCampaignId) {
-      const created = await createPausedMetaCampaign(campaign);
+      const creativeId = campaign.ads[0]?.creativeAssetId;
+      let creativeUrl: string | null = null;
+      if (creativeId) {
+        const asset = await db.get<{ public_url: string }>(
+          "SELECT public_url FROM creative_assets WHERE id = ?",
+          [creativeId]
+        );
+        if (asset?.public_url) {
+          const baseUrl = (process.env.APP_BASE_URL || "http://localhost:3000").replace(/\/+$/, "");
+          creativeUrl = asset.public_url.startsWith("http")
+            ? asset.public_url
+            : `${baseUrl}${asset.public_url}`;
+        }
+      }
+      const created = await createPausedMetaCampaign(campaign, creativeUrl);
       metaCampaignId = created.metaCampaignId;
+      createdAdSetIds = created.metaAdSetIds;
+      createdAdIds = created.metaAdIds;
     }
     await setMetaCampaignStatus({
       metaCampaignId,
       status: "ACTIVE",
       explicitHumanApproval: true,
     });
-    note = `Launched live on Meta Marketing API (Campaign ID: ${metaCampaignId}).`;
+    for (const adSetId of createdAdSetIds) {
+      await setMetaCampaignStatus({
+        metaCampaignId: adSetId,
+        status: "ACTIVE",
+        explicitHumanApproval: true,
+      });
+    }
+    for (const adId of createdAdIds) {
+      await setMetaCampaignStatus({
+        metaCampaignId: adId,
+        status: "ACTIVE",
+        explicitHumanApproval: true,
+      });
+    }
+    note = `Launched live on Meta Marketing API (Campaign ID: ${metaCampaignId}, AdSets: ${createdAdSetIds.length}, Ads: ${createdAdIds.length}).`;
   } else {
     note =
       "Campaign approved and marked ACTIVE internally. Connect Meta Ads via official OAuth in Integrations to push live to Meta Ads Manager.";
