@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { getDb } from "@/lib/db";
 import { getConnection } from "./credentials";
 
 export interface StoredAssetResult {
@@ -111,8 +112,21 @@ export async function uploadAssetToStorage(params: {
   await fs.mkdir(path.dirname(fullPath), { recursive: true });
   await fs.writeFile(fullPath, params.body);
 
+  // Persist into Postgres/SQLite asset_blobs so cloud containers never 404 across restarts
+  try {
+    const db = await getDb();
+    await db.execute(
+      `INSERT INTO asset_blobs (storage_key, mime_type, data_base64, created_at)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT (storage_key) DO UPDATE SET mime_type = EXCLUDED.mime_type, data_base64 = EXCLUDED.data_base64`,
+      [cleanKey, params.contentType, params.body.toString("base64"), new Date().toISOString()]
+    );
+  } catch {
+    // Non-fatal fallback
+  }
+
   return {
-    provider: "local_object_storage",
+    provider: "persistent_object_storage",
     storageKey: cleanKey,
     publicUrl: `/api/assets/${cleanKey}`,
   };
@@ -120,6 +134,7 @@ export async function uploadAssetToStorage(params: {
 
 export async function readLocalAsset(storageKey: string): Promise<{ buffer: Buffer; mimeType: string } | null> {
   const safeRel = path.normalize(storageKey).replace(/^(\.\.(\/|\\|$))+/, "");
+  const cleanKey = safeRel.replace(/\\/g, "/");
   const fullPath = path.join(getLocalStorageRoot(), safeRel);
   if (!fullPath.startsWith(getLocalStorageRoot())) {
     return null;
@@ -139,6 +154,21 @@ export async function readLocalAsset(storageKey: string): Promise<{ buffer: Buff
               : "application/octet-stream";
     return { buffer, mimeType };
   } catch {
+    try {
+      const db = await getDb();
+      const row = await db.get<{ mime_type: string; data_base64: string }>(
+        "SELECT mime_type, data_base64 FROM asset_blobs WHERE storage_key = ?",
+        [cleanKey]
+      );
+      if (row?.data_base64) {
+        return {
+          buffer: Buffer.from(row.data_base64, "base64"),
+          mimeType: row.mime_type || "application/octet-stream",
+        };
+      }
+    } catch {
+      // Not found in DB
+    }
     return null;
   }
 }

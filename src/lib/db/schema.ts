@@ -264,4 +264,11 @@ export const SCHEMA_STATEMENTS: string[] = [
     last_message TEXT,
     updated_at TEXT NOT NULL
   )`,
+
+  `CREATE TABLE IF NOT EXISTS asset_blobs (
+    storage_key TEXT PRIMARY KEY,
+    mime_type TEXT NOT NULL,
+    data_base64 TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  )`,
 ];
