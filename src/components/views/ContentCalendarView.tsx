@@ -135,15 +135,17 @@ export function ContentCalendarView({ data, onUpdateContent, onPublishNow }: Pro
                   </p>
                 )}
 
-                {item.slides.length > 0 && (
+                {Array.isArray(item.slides) && item.slides.length > 0 && (
                   <div className="space-y-1.5 rounded-xl border border-slate-800 bg-slate-950/50 p-3">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                       Slides ({item.slides.length})
                     </p>
-                    {item.slides.map((s) => (
-                      <div key={s.slideNumber} className="text-xs text-slate-300">
-                        <span className="font-semibold text-amber-300">#{s.slideNumber} {s.headline}:</span>{" "}
-                        {s.body}
+                    {item.slides.map((s, idx) => (
+                      <div key={s.slideNumber ?? idx} className="text-xs text-slate-300">
+                        <span className="font-semibold text-amber-300">
+                          #{s.slideNumber ?? idx + 1} {s.headline ?? ""}:
+                        </span>{" "}
+                        {s.body ?? ""}
                       </div>
                     ))}
                   </div>
@@ -152,19 +154,27 @@ export function ContentCalendarView({ data, onUpdateContent, onPublishNow }: Pro
                 {item.reelScript && (
                   <div className="space-y-1 rounded-xl border border-slate-800 bg-slate-950/50 p-3 text-xs">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                      Reel Script ({item.reelScript.durationSec}s)
+                      Reel Script ({item.reelScript.durationSec ?? 30}s)
                     </p>
-                    <p className="text-amber-300">0–3s Hook: {item.reelScript.hook0to3s}</p>
-                    {item.reelScript.bodyBeats.map((b, i) => (
-                      <p key={i} className="text-slate-300">• {b}</p>
-                    ))}
-                    <p className="text-emerald-300">CTA: {item.reelScript.ctaClosing}</p>
+                    {item.reelScript.hook0to3s && (
+                      <p className="text-amber-300">0–3s Hook: {item.reelScript.hook0to3s}</p>
+                    )}
+                    {(Array.isArray(item.reelScript.bodyBeats) ? item.reelScript.bodyBeats : []).map(
+                      (b, i) => (
+                        <p key={i} className="text-slate-300">
+                          • {b}
+                        </p>
+                      )
+                    )}
+                    {item.reelScript.ctaClosing && (
+                      <p className="text-emerald-300">CTA: {item.reelScript.ctaClosing}</p>
+                    )}
                   </div>
                 )}
 
                 <div className="flex flex-wrap gap-1.5">
-                  {item.hashtags.map((tag) => (
-                    <span key={tag} className="text-[11px] text-sky-400">
+                  {(Array.isArray(item.hashtags) ? item.hashtags : []).map((tag, idx) => (
+                    <span key={`${tag}-${idx}`} className="text-[11px] text-sky-400">
                       {tag}
                     </span>
                   ))}

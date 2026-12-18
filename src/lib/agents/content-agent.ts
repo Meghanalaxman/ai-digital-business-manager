@@ -232,6 +232,21 @@ Return JSON: { "items": [...] } with 5 diverse weekly calendar items including A
       height: draft.format === "instagram_reel" || draft.format === "story_sequence" ? 1920 : 1350,
     });
 
+    const normalizedHashtags = Array.isArray(draft.hashtags) ? draft.hashtags : [];
+    const normalizedSlides = Array.isArray(draft.slides) ? draft.slides : [];
+    const normalizedReel = draft.reelScript
+      ? {
+          hook0to3s: String(draft.reelScript.hook0to3s ?? draft.hook ?? ""),
+          bodyBeats: Array.isArray(draft.reelScript.bodyBeats) ? draft.reelScript.bodyBeats : [],
+          ctaClosing: String(draft.reelScript.ctaClosing ?? draft.cta ?? ""),
+          onScreenText: Array.isArray(draft.reelScript.onScreenText)
+            ? draft.reelScript.onScreenText
+            : [],
+          audioMood: String(draft.reelScript.audioMood ?? "Modern lo-fi tech beat"),
+          durationSec: Number(draft.reelScript.durationSec ?? 30),
+        }
+      : null;
+
     const nowIso = new Date().toISOString();
     await db.execute(
       `INSERT INTO content_items (
@@ -250,9 +265,9 @@ Return JSON: { "items": [...] } with 5 diverse weekly calendar items including A
         draft.hook || "",
         draft.caption || "",
         draft.cta || `Get "${product.title}" on Amazon Kindle: ${product.salesUrl}`,
-        JSON.stringify(draft.hashtags ?? []),
-        JSON.stringify(draft.slides ?? []),
-        draft.reelScript ? JSON.stringify(draft.reelScript) : null,
+        JSON.stringify(normalizedHashtags),
+        JSON.stringify(normalizedSlides),
+        normalizedReel ? JSON.stringify(normalizedReel) : null,
         canvaDesign?.designId ?? null,
         canvaDesign?.editUrl ?? null,
         approvalStatus,

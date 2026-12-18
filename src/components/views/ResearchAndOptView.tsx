@@ -78,7 +78,7 @@ export function ResearchAndOptView({ data, onUpdateOptimization }: Props) {
           <p className="text-sm font-medium text-amber-300">{latestStrategy.weeklyCalendarTheme}</p>
           <p className="text-xs text-slate-300">{latestStrategy.positioning}</p>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            {latestStrategy.messagingPillars.map((p, i) => (
+            {(Array.isArray(latestStrategy.messagingPillars) ? latestStrategy.messagingPillars : []).map((p, i) => (
               <div key={i} className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-xs">
                 <p className="font-semibold text-white">{p.pillar}</p>
                 <p className="mt-1 text-slate-300">{p.angle}</p>
@@ -105,7 +105,7 @@ export function ResearchAndOptView({ data, onUpdateOptimization }: Props) {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/60 p-4">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Market Trends</h3>
-              {latestResearch.trends.map((t, i) => (
+              {(Array.isArray(latestResearch.trends) ? latestResearch.trends : []).map((t, i) => (
                 <div key={i} className="border-b border-slate-800/60 pb-2 text-xs last:border-none">
                   <p className="font-semibold text-white">{t.topic}</p>
                   <p className="text-slate-400">{t.signal}</p>
@@ -118,7 +118,7 @@ export function ResearchAndOptView({ data, onUpdateOptimization }: Props) {
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
                 Audience Pain Points
               </h3>
-              {latestResearch.painPoints.map((p, i) => (
+              {(Array.isArray(latestResearch.painPoints) ? latestResearch.painPoints : []).map((p, i) => (
                 <div key={i} className="border-b border-slate-800/60 pb-2 text-xs last:border-none">
                   <p className="font-semibold text-white">{p.segment}</p>
                   <p className="text-slate-400">{p.pain}</p>
@@ -130,8 +130,11 @@ export function ResearchAndOptView({ data, onUpdateOptimization }: Props) {
 
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-xs">
             <Tag className="h-3.5 w-3.5 text-sky-400" />
-            {latestResearch.keywordsHashtags.hashtags.map((h) => (
-              <span key={h} className="rounded bg-slate-800 px-2 py-0.5 text-sky-300">
+            {(Array.isArray(latestResearch.keywordsHashtags?.hashtags)
+              ? latestResearch.keywordsHashtags.hashtags
+              : []
+            ).map((h, idx) => (
+              <span key={`${h}-${idx}`} className="rounded bg-slate-800 px-2 py-0.5 text-sky-300">
                 {h}
               </span>
             ))}
