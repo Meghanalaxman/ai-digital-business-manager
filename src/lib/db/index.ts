@@ -109,17 +109,17 @@ class PostgresClient implements DbClient {
   }
 
   async query<T = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T[]> {
-    const res = await this.pool.query(toPgPlaceholders(sql), params);
+    const res = await this.pool.query(toPgPlaceholders(sql), sanitizeSqliteParams(params));
     return res.rows as T[];
   }
 
   async get<T = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T | null> {
-    const res = await this.pool.query(toPgPlaceholders(sql), params);
+    const res = await this.pool.query(toPgPlaceholders(sql), sanitizeSqliteParams(params));
     return (res.rows[0] as T | undefined) ?? null;
   }
 
   async execute(sql: string, params: unknown[] = []): Promise<{ changes: number }> {
-    const res = await this.pool.query(toPgPlaceholders(sql), params);
+    const res = await this.pool.query(toPgPlaceholders(sql), sanitizeSqliteParams(params));
     return { changes: res.rowCount ?? 0 };
   }
 

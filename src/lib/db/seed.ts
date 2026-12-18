@@ -4,22 +4,26 @@ import { getDb } from "./index";
 export const DEFAULT_PRODUCT_ID = "prod_zero_to_ai_agency";
 
 let seeded = false;
+let seedPromise: Promise<void> | null = null;
 
 export async function ensureSeeded(): Promise<void> {
   if (seeded) return;
-  const db = await getDb();
+  if (seedPromise) return seedPromise;
 
-  const existing = await db.get<{ count: number }>("SELECT COUNT(*) as count FROM products");
-  if ((existing?.count ?? 0) === 0) {
-    const now = new Date().toISOString();
+  seedPromise = (async () => {
+    const db = await getDb();
+    const existing = await db.get<{ count: number | string }>("SELECT COUNT(*) as count FROM products");
+    if (Number(existing?.count ?? 0) === 0) {
+      const now = new Date().toISOString();
 
-    await db.execute(
-      `INSERT INTO products (
-        id, slug, title, subtitle, author, product_type, sales_channel, sales_url,
-        asin_or_sku, price_amount, price_currency, target_units_30d, primary_market,
-        expansion_markets_json, brand_voice, brand_colors_json, target_audience_json,
-        book_knowledge_json, status, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      await db.execute(
+        `INSERT INTO products (
+          id, slug, title, subtitle, author, product_type, sales_channel, sales_url,
+          asin_or_sku, price_amount, price_currency, target_units_30d, primary_market,
+          expansion_markets_json, brand_voice, brand_colors_json, target_audience_json,
+          book_knowledge_json, status, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT DO NOTHING`,
       [
         DEFAULT_PRODUCT_ID,
         "zero-to-ai-agency-owner",
@@ -109,7 +113,8 @@ export async function ensureSeeded(): Promise<void> {
         auto_apply_low_risk_optimizations, require_approval_for_ad_launch,
         require_approval_for_budget_increase, require_approval_for_content_publish,
         active_markets_json, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT DO NOTHING`,
       [
         newId("auto"),
         DEFAULT_PRODUCT_ID,
@@ -146,7 +151,8 @@ export async function ensureSeeded(): Promise<void> {
       await db.execute(
         `INSERT INTO integration_connections (
           id, provider, status, account_name, account_id, scopes_json, metadata_json, updated_at
-        ) VALUES (?, ?, 'disconnected', '', '', '[]', '{}', ?)`,
+        ) VALUES (?, ?, 'disconnected', '', '', '[]', '{}', ?)
+        ON CONFLICT DO NOTHING`,
         [newId("conn"), provider, now]
       );
     }
@@ -161,7 +167,8 @@ export async function ensureSeeded(): Promise<void> {
     for (const job of jobs) {
       await db.execute(
         `INSERT INTO scheduled_jobs (id, job_name, cron_expression, enabled, updated_at)
-         VALUES (?, ?, ?, 1, ?)`,
+         VALUES (?, ?, ?, 1, ?)
+         ON CONFLICT DO NOTHING`,
         [newId("job"), job.name, job.cron, now]
       );
     }
@@ -177,11 +184,19 @@ export async function ensureSeeded(): Promise<void> {
         now,
       ]
     );
-  }
+    }
 
-  seeded = true;
+    seeded = true;
+  })();
+
+  try {
+    await seedPromise;
+  } finally {
+    seedPromise = null;
+  }
 }
 
 export function resetSeedFlagForTests(): void {
   seeded = false;
+  seedPromise = null;
 }

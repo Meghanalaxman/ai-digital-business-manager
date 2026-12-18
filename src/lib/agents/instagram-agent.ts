@@ -28,12 +28,12 @@ export async function scheduleApprovedPosts(params: {
   for (const row of rows) {
     const item = mapContentRow(row);
     const targetDay = (item.scheduledFor || now).slice(0, 10);
-    const sameDayCount = await db.get<{ count: number }>(
+    const sameDayCount = await db.get<{ count: number | string }>(
       `SELECT COUNT(*) as count FROM content_items
        WHERE product_id = ? AND publish_status IN ('scheduled', 'published') AND substr(scheduled_for, 1, 10) = ?`,
       [params.productId, targetDay]
     );
-    if ((sameDayCount?.count ?? 0) >= params.settings.maxDailyIgPosts) {
+    if (Number(sameDayCount?.count ?? 0) >= params.settings.maxDailyIgPosts) {
       continue;
     }
 
@@ -93,12 +93,12 @@ export async function publishDueInstagramPosts(params: {
 
     // Check daily publish cap
     const today = nowIso.slice(0, 10);
-    const todayPub = await db.get<{ count: number }>(
+    const todayPub = await db.get<{ count: number | string }>(
       `SELECT COUNT(*) as count FROM content_items
        WHERE product_id = ? AND publish_status = 'published' AND substr(published_at, 1, 10) = ?`,
       [params.productId, today]
     );
-    if ((todayPub?.count ?? 0) >= params.settings.maxDailyIgPosts) {
+    if (Number(todayPub?.count ?? 0) >= params.settings.maxDailyIgPosts) {
       errors.push(`Daily Instagram publish cap (${params.settings.maxDailyIgPosts}) reached for ${today}.`);
       continue;
     }
